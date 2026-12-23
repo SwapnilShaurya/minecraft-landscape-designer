@@ -25,6 +25,8 @@ The geometry package has no Minecraft imports. This keeps its mathematics indepe
 
 ## Build
 
+Use Gradle 9.9.4 with a Java 25 JDK:
+
 ```bash
 gradle build
 ```
