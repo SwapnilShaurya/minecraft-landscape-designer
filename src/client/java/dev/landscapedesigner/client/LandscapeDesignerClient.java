@@ -177,8 +177,12 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         for (Vec3 point : path.points()) {
             double localX = point.x() - centerX;
             double localZ = point.z() - centerZ;
-            net.minecraft.world.phys.Vec3 world = origin
+            net.minecraft.world.phys.Vec3 horizontal = origin
                     .add(rotatedRight.scale(localX)).add(rotatedForward.scale(localZ));
+            int groundY = client.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    net.minecraft.util.Mth.floor(horizontal.x), net.minecraft.util.Mth.floor(horizontal.z));
+            net.minecraft.world.phys.Vec3 world =
+                    new net.minecraft.world.phys.Vec3(horizontal.x, groundY + 0.15, horizontal.z);
             if (first == null) first = world;
             if (previous != null) {
                 Gizmos.line(previous, world, 0xFF62D6C5, 2.0F);
