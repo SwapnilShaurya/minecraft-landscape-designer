@@ -6,6 +6,13 @@ import dev.landscapedesigner.core.DesignSnapshot;
 import dev.landscapedesigner.geometry.PreviewPath;
 import dev.landscapedesigner.geometry.Spline;
 import dev.landscapedesigner.geometry.Vec3;
+import dev.landscapedesigner.terrain.TerrainBoundary;
+import dev.landscapedesigner.terrain.TerrainPlan;
+import dev.landscapedesigner.terrain.TerrainPlanner;
+import dev.landscapedesigner.terrain.TerrainPresetCatalog;
+import dev.landscapedesigner.terrain.TerrainPreviewEdge;
+import dev.landscapedesigner.terrain.TerrainPreviewMesh;
+import dev.landscapedesigner.terrain.TerrainSettings;
 import net.minecraft.gizmos.Gizmos;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -79,6 +86,49 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         }
         if (path.closed() && previous != null && first != null) {
             Gizmos.line(previous, first, 0xFF62D6C5, 2.0F);
+            emitTerrainMeshPreview(client, spline, path, origin, right, forward, centerX, centerZ);
         }
+    }
+
+    private static void emitTerrainMeshPreview(
+            Minecraft client,
+            Spline spline,
+            PreviewPath path,
+            net.minecraft.world.phys.Vec3 origin,
+            net.minecraft.world.phys.Vec3 right,
+            net.minecraft.world.phys.Vec3 forward,
+            double centerX,
+            double centerZ
+    ) {
+        try {
+            TerrainBoundary boundary = TerrainBoundary.fromSpline(spline, 0.5);
+            TerrainSettings settings = TerrainPresetCatalog.findById("rounded_hill")
+                    .orElseThrow().createSettings(0.0);
+            TerrainPlan plan = TerrainPlanner.createPlan(boundary, settings, 0, 0, 1024);
+            TerrainPreviewMesh mesh = TerrainPreviewMesh.fromPlan(plan);
+            for (TerrainPreviewEdge edge : mesh.edges()) {
+                net.minecraft.world.phys.Vec3 start = toWorldPreviewPoint(
+                        edge.start(), origin, right, forward, centerX, centerZ);
+                net.minecraft.world.phys.Vec3 end = toWorldPreviewPoint(
+                        edge.end(), origin, right, forward, centerX, centerZ);
+                Gizmos.line(start, end, 0xFF62D6C5, 1.25F);
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Oversized or degenerate outlines still retain their safe curve-only preview.
+        }
+    }
+
+    private static net.minecraft.world.phys.Vec3 toWorldPreviewPoint(
+            Vec3 point,
+            net.minecraft.world.phys.Vec3 origin,
+            net.minecraft.world.phys.Vec3 right,
+            net.minecraft.world.phys.Vec3 forward,
+            double centerX,
+            double centerZ
+    ) {
+        double localX = point.x() - centerX;
+        double localZ = point.z() - centerZ;
+        return origin.add(right.scale(localX)).add(forward.scale(localZ)).add(0.0, point.y(), 0.0);
+    }
     }
 }
