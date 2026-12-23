@@ -39,14 +39,17 @@ public final class TerrainPlanner {
         int endZ = ceilToInt(maxZ) - 1;
         long width = Math.max(0L, (long) endX - startX + 1L);
         long depth = Math.max(0L, (long) endZ - startZ + 1L);
-        if (width * depth > maximumColumns) {
+        if (width > maximumColumns || depth > maximumColumns
+                || width * depth > maximumColumns) {
             throw new IllegalArgumentException("Terrain plan exceeds the configured column limit");
         }
 
         Map<ChunkCoordinate, List<TerrainColumn>> grouped = new TreeMap<>();
-        for (int localZ = startZ; localZ <= endZ; localZ++) {
-            for (int localX = startX; localX <= endX; localX++) {
-                Vec2 sample = new Vec2(localX + 0.5, localZ + 0.5);
+        for (long z = startZ; z <= endZ; z++) {
+            for (long x = startX; x <= endX; x++) {
+                int localX = (int) x;
+                int localZ = (int) z;
+                Vec2 sample = new Vec2(x + 0.5, z + 0.5);
                 if (!TerrainGenerator.contains(boundary, sample)) continue;
 
                 double elevation = TerrainGenerator.heightAt(boundary, sample, settings);
