@@ -149,5 +149,4 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         double localZ = point.z() - centerZ;
         return origin.add(right.scale(localX)).add(forward.scale(localZ)).add(0.0, point.y(), 0.0);
     }
-    }
 }
