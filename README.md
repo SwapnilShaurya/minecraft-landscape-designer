@@ -14,7 +14,7 @@ The long-term goal is a vanilla-styled editor for paths, terrain forms, rivers, 
 - Arc-length-based spline sampling.
 - Unit tests for core geometry.
 
-The geometry package has no Minecraft imports. This keeps its mathematics independently testable and reusable by preview and generation systems.
+The geometry package has no Minecraft imports. This keeps its mathematics independently testable and reusable by preview and generation systems. The editor session now stores curve points, relative handles, closed/open state, brush strokes, selection and immutable snapshots. Curve and brush tools expose input-independent editing commands.
 
 ## Requirements
 
