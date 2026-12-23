@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 public final class LandscapeDesignerScreen extends Screen {
-    private static final int PANEL_WIDTH = 360;
+    private static final int PANEL_WIDTH = 520;
     private static final int PANEL_HEIGHT = 226;
     private static final int CANVAS_WIDTH = 320;
     private static final int CANVAS_HEIGHT = 132;
@@ -40,12 +40,15 @@ public final class LandscapeDesignerScreen extends Screen {
                     LandscapeDesignerClient.PREVIEW_ENABLED = !LandscapeDesignerClient.PREVIEW_ENABLED;
                     button.setMessage(Component.literal(previewButtonLabel()));
                 })
-                .bounds(left + PANEL_WIDTH - 106, top + 8, 94, 20).build());
+                .bounds(left + PANEL_WIDTH - 110, top + 8, 98, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal(terrainPresetButtonLabel()), button -> {
                     LandscapeDesignerClient.cycleTerrainPreset();
                     button.setMessage(Component.literal(terrainPresetButtonLabel()));
                 })
                 .bounds(left + 116, top + 8, 132, 20).build());
+        addScaleControl(left + 356, top + 68, "Height", 0);
+        addScaleControl(left + 356, top + 102, "Width", 1);
+        addScaleControl(left + 356, top + 136, "Smoothness", 2);
         this.addRenderableWidget(Button.builder(Component.literal("Add point"), button -> addPoint())
                 .bounds(left + 12, buttonY, 82, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Remove point"),
@@ -59,6 +62,19 @@ public final class LandscapeDesignerScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("Clear"),
                         button -> LandscapeDesignerClient.SESSION.clear())
                 .bounds(left + 286, buttonY, 62, 20).build());
+    }
+
+    private void addScaleControl(int x, int y, String label, int parameter) {
+        this.addRenderableWidget(Button.builder(Component.literal("-"),
+                        button -> LandscapeDesignerClient.adjustTerrainParameter(parameter, -0.1))
+                .bounds(x + 104, y, 24, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("+"),
+                        button -> LandscapeDesignerClient.adjustTerrainParameter(parameter, 0.1))
+                .bounds(x + 134, y, 24, 20).build());
+    }
+
+    private static String scaleText(double value) {
+        return String.format(java.util.Locale.ROOT, "x%.1f", value);
     }
 
     private static String terrainPresetButtonLabel() {
@@ -112,6 +128,13 @@ public final class LandscapeDesignerScreen extends Screen {
                 top + 29, 0xFFB8C4CC, false);
         graphics.text(this.font, "World preview appears 5 blocks ahead • preset above",
                 left + 12, top + 42, 0xFF91A7B5, false);
+        graphics.text(this.font, "Terrain controls", left + 356, top + 48, 0xFFFFFFFF, true);
+        graphics.text(this.font, "Height  " + scaleText(LandscapeDesignerClient.HEIGHT_SCALE),
+                left + 356, top + 74, 0xFFE0E0E0, false);
+        graphics.text(this.font, "Width   " + scaleText(LandscapeDesignerClient.WIDTH_SCALE),
+                left + 356, top + 108, 0xFFE0E0E0, false);
+        graphics.text(this.font, "Smooth  " + scaleText(LandscapeDesignerClient.SMOOTHNESS_SCALE),
+                left + 356, top + 142, 0xFFE0E0E0, false);
         drawCurve(graphics, canvasLeft, canvasTop);
 
         DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();
