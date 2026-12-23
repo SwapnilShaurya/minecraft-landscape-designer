@@ -5,7 +5,6 @@ import dev.landscapedesigner.core.DesignSession;
 import dev.landscapedesigner.core.DesignSnapshot;
 import dev.landscapedesigner.geometry.PreviewPath;
 import dev.landscapedesigner.geometry.Spline;
-import dev.landscapedesigner.geometry.Vec2;
 import dev.landscapedesigner.geometry.Vec3;
 import net.minecraft.gizmos.Gizmos;
 import net.fabricmc.api.ClientModInitializer;
@@ -29,7 +28,7 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
                 client.gui.setScreen(new LandscapeDesignerScreen());
             }
             if (PREVIEW_ENABLED && client.player != null
-                    && client.screen instanceof LandscapeDesignerScreen) {
+                    && LandscapeDesignerScreen.isEditorOpen()) {
                 emitWorldPreview(client);
             }
         });
