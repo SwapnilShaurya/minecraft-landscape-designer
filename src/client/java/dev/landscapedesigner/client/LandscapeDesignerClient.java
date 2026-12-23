@@ -218,9 +218,9 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
             TerrainPreviewMesh mesh = TerrainPreviewMesh.fromPlan(plan);
             for (TerrainPreviewEdge edge : mesh.edges()) {
                 net.minecraft.world.phys.Vec3 start = toWorldPreviewPoint(
-                        client, edge.start(), origin, right, forward);
+                        client, edge.start(), origin, right, forward, centerX, centerZ);
                 net.minecraft.world.phys.Vec3 end = toWorldPreviewPoint(
-                        client, edge.end(), origin, right, forward);
+                        client, edge.end(), origin, right, forward, centerX, centerZ);
                 Gizmos.line(start, end, 0xFF62D6C5, 1.25F);
             }
         } catch (IllegalArgumentException ignored) {
@@ -230,9 +230,12 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
 
     private static net.minecraft.world.phys.Vec3 toWorldPreviewPoint(
             Minecraft client, Vec3 point, net.minecraft.world.phys.Vec3 origin,
-            net.minecraft.world.phys.Vec3 right, net.minecraft.world.phys.Vec3 forward
+            net.minecraft.world.phys.Vec3 right, net.minecraft.world.phys.Vec3 forward,
+            double centerX, double centerZ
     ) {
-        net.minecraft.world.phys.Vec3 horizontal = origin.add(right.scale(point.x())).add(forward.scale(point.z()));
+        double localX = point.x() - centerX;
+        double localZ = point.z() - centerZ;
+        net.minecraft.world.phys.Vec3 horizontal = origin.add(right.scale(localX)).add(forward.scale(localZ));
         int x = net.minecraft.util.Mth.floor(horizontal.x);
         int z = net.minecraft.util.Mth.floor(horizontal.z);
         int groundY = client.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
