@@ -4,7 +4,7 @@ A Fabric mod for Minecraft Java Edition 26.3 focused on an in-world, curve-based
 
 The long-term goal is a vanilla-styled editor for paths, terrain forms, rivers, lakes, forests and biome-like zones. Development is split into small, testable milestones.
 
-## Current status — Milestone 0
+## Current status — editor prototype and preview geometry
 
 - Fabric project metadata and Gradle build configuration.
 - Minecraft-independent 2D/3D geometry primitives.
@@ -12,9 +12,9 @@ The long-term goal is a vanilla-styled editor for paths, terrain forms, rivers, 
 - Multi-segment open/closed spline model.
 - Freehand brush-stroke data model.
 - Arc-length-based spline sampling.
-- Unit tests for core geometry.
+- Unit tests for core geometry and preview projection.
 
-The geometry package has no Minecraft imports. This keeps its mathematics independently testable and reusable by preview and generation systems. The editor session now stores curve points, relative handles, closed/open state, brush strokes, selection and immutable snapshots. Curve and brush tools expose input-independent editing commands.
+The geometry package has no Minecraft imports. This keeps its mathematics independently testable and reusable by preview and generation systems. The editor opens with **O**, supports canvas point placement and dragging, and exposes incoming/outgoing Bézier handles. `PreviewPath` projects sampled splines into immutable world-space X/Z points at a chosen elevation; it is preview data only and does not edit terrain. The editor session now stores curve points, relative handles, closed/open state, brush strokes, selection and immutable snapshots. Curve and brush tools expose input-independent editing commands.
 
 ## Requirements
 
@@ -39,7 +39,7 @@ The mod JAR is produced in `build/libs`.
 2. Editor session, selection and tool state.
 3. In-world curve drawing and handles.
 4. Vanilla-styled editor screen.
-5. Non-destructive world preview.
+5. Non-destructive world preview (renderer integration in progress).
 6. Batched, server-authoritative world generation.
 7. Terrain, paths, water, vegetation, presets and undo/redo.
 
@@ -60,5 +60,4 @@ All rights reserved until a project license is deliberately selected.
 
 The first client screen is opened with **O** (rebindable in Minecraft's Controls menu).
 It provides a vanilla-style curve canvas, point controls, curve closure, and clear action.
-The next interaction pass adds direct canvas placement and point dragging. The current
-screen is a GUI prototype; it does not modify terrain yet.
+The current screen is a GUI prototype. Curve edits are converted to preview-path data, but world rendering and terrain modification are not implemented yet.
