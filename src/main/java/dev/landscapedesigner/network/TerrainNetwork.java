@@ -1,6 +1,7 @@
 package dev.landscapedesigner.network;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
@@ -14,5 +15,6 @@ public final class TerrainNetwork {
         ServerPlayNetworking.registerGlobalReceiver(TerrainApplyPayload.TYPE,
                 (payload, context) -> TerrainEditManager.handle(context.player(), payload));
         ServerTickEvents.END_SERVER_TICK.register(TerrainEditManager::tick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> TerrainEditManager.clear());
     }
 }
