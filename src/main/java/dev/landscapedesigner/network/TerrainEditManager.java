@@ -41,7 +41,12 @@ public final class TerrainEditManager {
     private TerrainEditManager() { }
 
     public static void handle(ServerPlayer player, TerrainApplyPayload payload) {
-        if (!player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
+        var server = player.level().getServer();
+        var hostProfile = server.getSingleplayerProfile();
+        boolean isSingleplayerHost = server.isSingleplayer()
+                && hostProfile != null && hostProfile.getId().equals(player.getUUID());
+        if (!isSingleplayerHost
+                && !player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
             player.sendSystemMessage(Component.literal(
                     "Landscape Designer terrain edits require operator permissions on this server."));
             return;
