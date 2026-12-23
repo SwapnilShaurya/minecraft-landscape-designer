@@ -2,6 +2,12 @@ package dev.landscapedesigner.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.landscapedesigner.core.DesignSession;
+import dev.landscapedesigner.core.DesignSnapshot;
+import dev.landscapedesigner.geometry.PreviewPath;
+import dev.landscapedesigner.geometry.Spline;
+import dev.landscapedesigner.geometry.Vec2;
+import dev.landscapedesigner.geometry.Vec3;
+import net.minecraft.gizmos.Gizmos;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -10,6 +16,7 @@ import net.minecraft.client.Minecraft;
 
 public final class LandscapeDesignerClient implements ClientModInitializer {
     public static final DesignSession SESSION = new DesignSession();
+    public static boolean PREVIEW_ENABLED = true;
     private static final KeyMapping OPEN_EDITOR = KeyMappingHelper.registerKeyMapping(
             new KeyMapping("key.landscape_designer.open", InputConstants.Type.KEYBOARD,
                     InputConstants.KEY_N, KeyMapping.Category.MISC)
@@ -21,6 +28,58 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
             while (OPEN_EDITOR.consumeClick()) {
                 client.gui.setScreen(new LandscapeDesignerScreen());
             }
+            if (PREVIEW_ENABLED && client.player != null
+                    && client.screen instanceof LandscapeDesignerScreen) {
+                emitWorldPreview(client);
+            }
         });
+    }
+    /**
+     * Emits a temporary, client-only curve preview. Gizmos are collected for this tick
+     * and never alter blocks or send world-edit packets.
+     */
+    private static void emitWorldPreview(Minecraft client) {
+        DesignSnapshot snapshot = SESSION.snapshot();
+        if (snapshot.curvePoints().size() < 2) return;
+
+        Spline spline = new Spline(snapshot.curvePoints(), snapshot.curveClosed());
+        PreviewPath path = PreviewPath.fromSpline(spline, 0.25, 0.0);
+
+        net.minecraft.world.phys.Vec3 look = client.player.getLookAngle();
+        net.minecraft.world.phys.Vec3 forward =
+                new net.minecraft.world.phys.Vec3(look.x, 0.0, look.z);
+        if (forward.lengthSqr() < 1.0E-6) {
+            forward = new net.minecraft.world.phys.Vec3(0.0, 0.0, 1.0);
+        } else {
+            forward = forward.normalize();
+        }
+        net.minecraft.world.phys.Vec3 right =
+                new net.minecraft.world.phys.Vec3(-forward.z, 0.0, forward.x);
+        net.minecraft.world.phys.Vec3 origin = client.player.position()
+                .add(forward.scale(5.0)).add(0.0, 0.15, 0.0);
+
+        double minX = path.points().stream().mapToDouble(Vec3::x).min().orElse(0.0);
+        double maxX = path.points().stream().mapToDouble(Vec3::x).max().orElse(0.0);
+        double minZ = path.points().stream().mapToDouble(Vec3::z).min().orElse(0.0);
+        double maxZ = path.points().stream().mapToDouble(Vec3::z).max().orElse(0.0);
+        double centerX = (minX + maxX) * 0.5;
+        double centerZ = (minZ + maxZ) * 0.5;
+
+        net.minecraft.world.phys.Vec3 previous = null;
+        net.minecraft.world.phys.Vec3 first = null;
+        for (Vec3 point : path.points()) {
+            double localX = point.x() - centerX;
+            double localZ = point.z() - centerZ;
+            net.minecraft.world.phys.Vec3 world = origin
+                    .add(right.scale(localX)).add(forward.scale(localZ));
+            if (first == null) first = world;
+            if (previous != null) {
+                Gizmos.line(previous, world, 0xFF62D6C5, 2.0F);
+            }
+            previous = world;
+        }
+        if (path.closed() && previous != null && first != null) {
+            Gizmos.line(previous, first, 0xFF62D6C5, 2.0F);
+        }
     }
 }
