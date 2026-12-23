@@ -1,6 +1,10 @@
 package dev.landscapedesigner.client;
 
 import dev.landscapedesigner.core.DesignSnapshot;
+import dev.landscapedesigner.core.DesignMode;
+import dev.landscapedesigner.tools.BrushTool;
+import dev.landscapedesigner.geometry.BrushFootprint;
+import dev.landscapedesigner.geometry.BrushStroke;
 import dev.landscapedesigner.geometry.BezierCurve;
 import dev.landscapedesigner.geometry.ControlPoint;
 import dev.landscapedesigner.geometry.Spline;
@@ -19,7 +23,9 @@ public final class LandscapeDesignerScreen extends Screen {
     private static final int CANVAS_WIDTH = 320;
     private static final int CANVAS_HEIGHT = 132;
     private static boolean editorOpen;
+    private final BrushTool brushTool = new BrushTool(LandscapeDesignerClient.SESSION);
     private boolean draggingPoint;
+    private boolean draggingBrush;
     // 1 = incoming handle (middle mouse), 2 = outgoing handle (right mouse).
     private int draggingHandle;
 
@@ -36,6 +42,11 @@ public final class LandscapeDesignerScreen extends Screen {
         int top = (this.height - PANEL_HEIGHT) / 2;
         int buttonY = top + PANEL_HEIGHT - 30;
 
+        this.addRenderableWidget(Button.builder(Component.literal(modeButtonLabel()), button -> {
+                    LandscapeDesignerClient.toggleAuthoringMode();
+                    button.setMessage(Component.literal(modeButtonLabel()));
+                })
+                .bounds(left + 12, top + 8, 96, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal(previewButtonLabel()), button -> {
                     LandscapeDesignerClient.PREVIEW_ENABLED = !LandscapeDesignerClient.PREVIEW_ENABLED;
                     button.setMessage(Component.literal(previewButtonLabel()));
@@ -100,6 +111,10 @@ public final class LandscapeDesignerScreen extends Screen {
         return String.format(java.util.Locale.ROOT, "x%.1f", value);
     }
 
+    private static String modeButtonLabel() {
+        return "Mode: " + LandscapeDesignerClient.selectedAuthoringModeName();
+    }
+
     private static String paletteButtonLabel() {
         return "Material: " + LandscapeDesignerClient.selectedTerrainPaletteName();
     }
@@ -150,11 +165,11 @@ public final class LandscapeDesignerScreen extends Screen {
         int canvasLeft = left + 20;
         int canvasTop = top + 52;
 
-        graphics.text(this.font, "Landscape Designer", left + 12, top + 12, 0xFFFFFFFF, true);
-        graphics.text(this.font, "Click canvas to add • Drag points to reshape", left + 12,
-                top + 29, 0xFFB8C4CC, false);
-        graphics.text(this.font, "World preview appears 5 blocks ahead • preset above",
-                left + 12, top + 42, 0xFF91A7B5, false);
+        graphics.text(this.font, "Landscape Designer", left + 12, top + 32, 0xFFFFFFFF, true);
+        graphics.text(this.font, LandscapeDesignerClient.SESSION.mode() == DesignMode.BRUSH
+                ? "Drag inside canvas to paint a footprint"
+                : "Click to add points • Drag anchors or Bézier handles",
+                left + 12, top + 43, 0xFFB8C4CC, false);
         graphics.text(this.font, "Terrain controls", left + 356, top + 48, 0xFFFFFFFF, true);
         graphics.text(this.font, "Height  " + scaleText(LandscapeDesignerClient.HEIGHT_SCALE),
                 left + 356, top + 74, 0xFFE0E0E0, false);
@@ -170,6 +185,7 @@ public final class LandscapeDesignerScreen extends Screen {
 
         DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();
         graphics.text(this.font, "Points: " + snapshot.curvePoints().size()
+                + "    Brush strokes: " + snapshot.brushStrokes().size()
                 + "    " + (snapshot.curveClosed() ? "Closed" : "Open"),
                 left + 14, top + PANEL_HEIGHT - 48, 0xFFE0E0E0, false);
     }
@@ -181,6 +197,11 @@ public final class LandscapeDesignerScreen extends Screen {
 
         int canvasLeft = (this.width - PANEL_WIDTH) / 2 + 20;
         int canvasTop = (this.height - PANEL_HEIGHT) / 2 + 52;
+        if (LandscapeDesignerClient.SESSION.mode() == DesignMode.BRUSH) {
+            if (event.button() != 0) return false;
+            draggingBrush = brushTool.pointerDown(toWorld(event.x(), event.y(), canvasLeft, canvasTop));
+            return draggingBrush;
+        }
         int nearest = findNearestPoint(event.x(), event.y(), canvasLeft, canvasTop);
 
         // Right-drag edits the outgoing handle; middle-drag edits the incoming handle.
@@ -203,6 +224,14 @@ public final class LandscapeDesignerScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        if (draggingBrush) {
+            int canvasLeft = (this.width - PANEL_WIDTH) / 2 + 20;
+            int canvasTop = (this.height - PANEL_HEIGHT) / 2 + 52;
+            if (isInsideCanvas(event.x(), event.y())) {
+                brushTool.pointerMove(toWorld(event.x(), event.y(), canvasLeft, canvasTop));
+            }
+            return true;
+        }
         if (draggingHandle != 0) {
             int canvasLeft = (this.width - PANEL_WIDTH) / 2 + 20;
             int canvasTop = (this.height - PANEL_HEIGHT) / 2 + 52;
@@ -225,6 +254,10 @@ public final class LandscapeDesignerScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (draggingBrush) {
+            brushTool.pointerUp();
+            draggingBrush = false;
+        }
         draggingPoint = false;
         draggingHandle = 0;
         return super.mouseReleased(event);
@@ -269,10 +302,25 @@ public final class LandscapeDesignerScreen extends Screen {
 
     private void drawCurve(GuiGraphicsExtractor graphics, int left, int top) {
         DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();
+        for (BrushStroke stroke : snapshot.brushStrokes()) {
+            List<Vec2> outline = BrushFootprint.outline(stroke);
+            for (int i = 0; i < outline.size(); i++) {
+                drawLine(graphics, toCanvas(outline.get(i), left, top),
+                        toCanvas(outline.get((i + 1) % outline.size()), left, top), 0xFFFFB86C);
+            }
+        }
+        for (int i = 1; i < snapshot.activeBrushSamples().size(); i++) {
+            drawLine(graphics, toCanvas(snapshot.activeBrushSamples().get(i - 1), left, top),
+                    toCanvas(snapshot.activeBrushSamples().get(i), left, top), 0xFFFFD6A5);
+        }
         List<ControlPoint> points = snapshot.curvePoints();
         if (points.isEmpty()) {
-            graphics.text(this.font, "Click anywhere in this area to place your first point",
-                    left + 16, top + 58, 0xFF9AA7B0, false);
+            if (snapshot.brushStrokes().isEmpty() && snapshot.activeBrushSamples().isEmpty()) {
+                graphics.text(this.font, LandscapeDesignerClient.SESSION.mode() == DesignMode.BRUSH
+                                ? "Drag here to draw a freehand terrain footprint"
+                                : "Click anywhere in this area to place your first point",
+                        left + 16, top + 58, 0xFF9AA7B0, false);
+            }
             return;
         }
         for (int i = 0; i < points.size(); i++) {
