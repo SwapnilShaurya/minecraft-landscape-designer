@@ -14,13 +14,14 @@ The long-term goal is a vanilla-styled editor for paths, terrain forms, rivers, 
 - Arc-length-based spline sampling.
 - Unit tests for core geometry and preview projection.
 
-The geometry package has no Minecraft imports. This keeps its mathematics independently testable and reusable by preview and generation systems. The editor opens with **O**, supports canvas point placement and dragging, and exposes incoming/outgoing Bézier handles. `PreviewPath` projects sampled splines into immutable world-space X/Z points at a chosen elevation; it is preview data only and does not edit terrain. The editor session now stores curve points, relative handles, closed/open state, brush strokes, selection and immutable snapshots. Curve and brush tools expose input-independent editing commands.
+The geometry package has no Minecraft imports. This keeps its mathematics independently testable and reusable by preview and generation systems. The editor opens with **N**, supports canvas point placement and dragging, and exposes incoming/outgoing Bézier handles. `PreviewPath` projects sampled splines into immutable world-space X/Z points at a chosen elevation; it is preview data only and does not edit terrain. The editor session now stores curve points, relative handles, closed/open state, brush strokes, selection and immutable snapshots. Curve and brush tools expose input-independent editing commands.
 
 ## Requirements
 
 - Minecraft Java Edition 26.3
 - Java 25 JDK
-- Fabric Loader and Fabric API
+- Fabric Loader 0.19.5 or newer in the 0.19.x line (0.19.5 is the recommended 26.3 release)
+- Fabric API for Minecraft 26.3 (builds against 0.170.0+26.3)
 - Gradle
 
 ## Build
@@ -55,9 +56,8 @@ The mod JAR is produced in `build/libs`.
 
 All rights reserved until a project license is deliberately selected.
 
-
 ## In-game editor prototype
 
-The first client screen is opened with **O** (rebindable in Minecraft's Controls menu).
+The first client screen is opened with **N** (rebindable in Minecraft's Controls menu).
 It provides a vanilla-style curve canvas, point controls, curve closure, and clear action.
 The current screen is a GUI prototype. Curve edits are converted to preview-path data, but world rendering and terrain modification are not implemented yet.
