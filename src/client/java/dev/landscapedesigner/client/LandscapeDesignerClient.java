@@ -12,7 +12,7 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
     public static final DesignSession SESSION = new DesignSession();
     private static final KeyMapping OPEN_EDITOR = KeyMappingHelper.registerKeyMapping(
             new KeyMapping("key.landscape_designer.open", InputConstants.Type.KEYBOARD,
-                    InputConstants.KEY_O, KeyMapping.Category.MISC)
+                    InputConstants.KEY_N, KeyMapping.Category.MISC)
     );
 
     @Override
