@@ -1,0 +1,54 @@
+# Landscape Designer
+
+A Fabric mod for Minecraft Java Edition 26.3 focused on an in-world, curve-based landscape design workflow.
+
+The long-term goal is a vanilla-styled editor for paths, terrain forms, rivers, lakes, forests and biome-like zones. Development is split into small, testable milestones.
+
+## Current status — Milestone 0
+
+- Fabric project metadata and Gradle build configuration.
+- Minecraft-independent 2D/3D geometry primitives.
+- Cubic Bézier curve evaluation, derivatives and sampling.
+- Multi-segment open/closed spline model.
+- Freehand brush-stroke data model.
+- Arc-length-based spline sampling.
+- Unit tests for core geometry.
+
+The geometry package has no Minecraft imports. This keeps its mathematics independently testable and reusable by preview and generation systems.
+
+## Requirements
+
+- Minecraft Java Edition 26.3
+- Java 25 JDK
+- Fabric Loader and Fabric API
+- Gradle
+
+## Build
+
+```bash
+gradle build
+```
+
+The remapped mod JAR is produced in `build/libs`.
+
+## Roadmap
+
+1. Geometry core and tests.
+2. Editor session, selection and tool state.
+3. In-world curve drawing and handles.
+4. Vanilla-styled editor screen.
+5. Non-destructive world preview.
+6. Batched, server-authoritative world generation.
+7. Terrain, paths, water, vegetation, presets and undo/redo.
+
+## Design principles
+
+- Geometry is separate from block palettes and generation rules.
+- Preview is separate from committed world edits.
+- Large operations are chunk-aware and bounded per tick.
+- World changes are validated and designed to be undoable.
+- Presets describe procedural rules, not fixed block dumps.
+
+## License
+
+All rights reserved until a project license is deliberately selected.
