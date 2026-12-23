@@ -14,6 +14,12 @@ public final class TerrainGenerator {
 
     private TerrainGenerator() { }
 
+    /** Samples a generated elevation from a curve-derived closed boundary. */
+    public static double heightAt(TerrainBoundary boundary, Vec2 position, TerrainSettings settings) {
+        Objects.requireNonNull(boundary, "boundary");
+        return heightAt(boundary.points(), position, settings);
+    }
+
     /**
      * Returns the generated elevation at a ground-plane position.
      * Positions outside the polygon retain the configured base elevation.
