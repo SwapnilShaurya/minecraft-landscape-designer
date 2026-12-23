@@ -32,7 +32,9 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = "UTF-8"
 }
 tasks.withType(Test).configureEach { useJUnitPlatform() }
+def modVersion = project.version.toString()
+
 processResources {
-    inputs.property "version", project.version
-    filesMatching("fabric.mod.json") { expand "version": project.version }
+    inputs.property "version", modVersion
+    filesMatching("fabric.mod.json") { expand "version": modVersion }
 }
