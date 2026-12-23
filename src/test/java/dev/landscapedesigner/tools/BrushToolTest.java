@@ -20,8 +20,8 @@ class BrushToolTest {
         var snapshot = session.snapshot();
         assertEquals(1, snapshot.brushStrokes().size());
         assertEquals(2, snapshot.brushStrokes().getFirst().samples().size());
-        assertFalse(snapshot.activeBrushSamples().isEmpty() == false
-                && brush.pointerUp());
+        assertTrue(snapshot.activeBrushSamples().isEmpty());
+        assertFalse(brush.pointerUp());
     }
 
     @Test
