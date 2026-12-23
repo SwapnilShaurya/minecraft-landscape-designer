@@ -75,6 +75,7 @@ public final class TerrainEditManager {
         validateScale(payload.smoothnessScale());
         if (!Float.isFinite(payload.rotationDegrees())
                 || !Float.isFinite(payload.previewDistance())
+                || payload.rotationDegrees() < -180.0F || payload.rotationDegrees() > 180.0F
                 || payload.previewDistance() < 3.0F || payload.previewDistance() > 12.0F) {
             throw new IllegalArgumentException("invalid preview transform");
         }
@@ -83,13 +84,14 @@ public final class TerrainEditManager {
         TerrainPreset preset = TerrainPresetCatalog.findById(payload.presetId())
                 .orElseThrow(() -> new IllegalArgumentException("unknown terrain preset"));
         TerrainPalette palette = TerrainPalette.byId(payload.paletteId());
-        TerrainBoundary transformed = transformForPlayer(player, original,
+        Placement placement = transformForPlayer(player, original,
                 payload.rotationDegrees(), payload.previewDistance());
         TerrainSettings settings = new TerrainSettings(preset.profile(),
                 preset.amplitude() * payload.heightScale(),
                 preset.falloffWidth() * payload.widthScale(),
                 preset.exponent() * payload.smoothnessScale(), 0.0);
-        TerrainPlan plan = TerrainPlanner.createPlan(transformed, settings, 0, 0, MAX_COLUMNS);
+        TerrainPlan plan = TerrainPlanner.createPlan(placement.boundary,
+                settings, placement.originX, placement.originZ, MAX_COLUMNS);
         List<BlockChange> changes = planChanges(player, plan, palette);
         if (changes.isEmpty()) {
             player.sendSystemMessage(Component.literal(
@@ -104,7 +106,7 @@ public final class TerrainEditManager {
                 "Terrain edit queued: " + changes.size() + " block changes. Applying gradually…"));
     }
 
-    private static TerrainBoundary transformForPlayer(
+    private static Placement transformForPlayer(
             ServerPlayer player, TerrainBoundary boundary, float rotationDegrees, float distance
     ) {
         double minX = boundary.points().stream().mapToDouble(Vec2::x).min().orElseThrow();
@@ -144,7 +146,7 @@ public final class TerrainEditManager {
                     fractionX + rotatedRight.x * localX + rotatedForward.x * localZ,
                     fractionZ + rotatedRight.z * localX + rotatedForward.z * localZ));
         }
-        return new TerrainBoundary(transformed);
+        return new Placement(new TerrainBoundary(transformed), anchorX, anchorZ);
     }
 
     private static List<BlockChange> planChanges(
@@ -154,6 +156,10 @@ public final class TerrainEditManager {
         List<BlockChange> changes = new ArrayList<>();
         for (List<TerrainColumn> chunkColumns : plan.columnsByChunk().values()) {
             for (TerrainColumn column : chunkColumns) {
+                BlockPos surfaceProbe = new BlockPos(column.x(), player.blockPosition().getY(), column.z());
+                // Never query a heightmap until the target chunk is already loaded.
+                if (!level.isLoaded(surfaceProbe)
+                        || !level.getWorldBorder().isWithinBounds(surfaceProbe)) continue;
                 int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                         column.x(), column.z());
                 int delta = column.surfaceY();
@@ -280,6 +286,7 @@ public final class TerrainEditManager {
         }
     }
 
+    private record Placement(TerrainBoundary boundary, int originX, int originZ) { }
     private record BlockChange(BlockPos position, BlockState before, BlockState after) { }
     private record UndoRecord(ServerLevel level, List<BlockChange> changes) { }
 
