@@ -19,6 +19,8 @@ public final class LandscapeDesignerScreen extends Screen {
     private static final int CANVAS_WIDTH = 320;
     private static final int CANVAS_HEIGHT = 132;
     private boolean draggingPoint;
+    // 1 = incoming handle (middle mouse), 2 = outgoing handle (right mouse).
+    private int draggingHandle;
 
     public LandscapeDesignerScreen() {
         super(Component.literal("Landscape Designer"));
@@ -91,11 +93,21 @@ public final class LandscapeDesignerScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
-        if (event.button() != 0 || !isInsideCanvas(event.x(), event.y())) return false;
+        if (!isInsideCanvas(event.x(), event.y())) return false;
 
         int canvasLeft = (this.width - PANEL_WIDTH) / 2 + 20;
         int canvasTop = (this.height - PANEL_HEIGHT) / 2 + 52;
         int nearest = findNearestPoint(event.x(), event.y(), canvasLeft, canvasTop);
+
+        // Right-drag edits the outgoing handle; middle-drag edits the incoming handle.
+        if ((event.button() == 1 || event.button() == 2) && nearest >= 0) {
+            LandscapeDesignerClient.SESSION.selectControlPoint(nearest);
+            draggingHandle = event.button() == 2 ? 1 : 2;
+            updateDraggedHandle(event.x(), event.y(), canvasLeft, canvasTop);
+            return true;
+        }
+        if (event.button() != 0) return false;
+
         if (nearest >= 0) {
             LandscapeDesignerClient.SESSION.selectControlPoint(nearest);
             draggingPoint = true;
@@ -107,6 +119,14 @@ public final class LandscapeDesignerScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        if (draggingHandle != 0) {
+            int canvasLeft = (this.width - PANEL_WIDTH) / 2 + 20;
+            int canvasTop = (this.height - PANEL_HEIGHT) / 2 + 52;
+            if (isInsideCanvas(event.x(), event.y())) {
+                updateDraggedHandle(event.x(), event.y(), canvasLeft, canvasTop);
+            }
+            return true;
+        }
         if (draggingPoint) {
             int canvasLeft = (this.width - PANEL_WIDTH) / 2 + 20;
             int canvasTop = (this.height - PANEL_HEIGHT) / 2 + 52;
@@ -122,7 +142,19 @@ public final class LandscapeDesignerScreen extends Screen {
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
         draggingPoint = false;
+        draggingHandle = 0;
         return super.mouseReleased(event);
+    }
+
+    private void updateDraggedHandle(double mouseX, double mouseY, int canvasLeft, int canvasTop) {
+        DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();
+        int selected = snapshot.selectedPointIndex();
+        if (selected < 0 || selected >= snapshot.curvePoints().size()) return;
+        ControlPoint point = snapshot.curvePoints().get(selected);
+        Vec2 offset = toWorld(mouseX, mouseY, canvasLeft, canvasTop).subtract(point.anchor());
+        Vec2 incoming = draggingHandle == 1 ? offset : point.incomingHandle();
+        Vec2 outgoing = draggingHandle == 2 ? offset : point.outgoingHandle();
+        LandscapeDesignerClient.SESSION.setSelectedHandles(incoming, outgoing);
     }
 
     private boolean isInsideCanvas(double x, double y) {
@@ -160,7 +192,12 @@ public final class LandscapeDesignerScreen extends Screen {
             return;
         }
         for (int i = 0; i < points.size(); i++) {
-            Vec2 anchor = toCanvas(points.get(i).anchor(), left, top);
+            ControlPoint point = points.get(i);
+            Vec2 anchor = toCanvas(point.anchor(), left, top);
+            if (i == snapshot.selectedPointIndex()) {
+                drawHandle(graphics, point.anchor(), point.incomingPosition(), left, top, 0xFF8AB4F8);
+                drawHandle(graphics, point.anchor(), point.outgoingPosition(), left, top, 0xFFFFB86C);
+            }
             graphics.fill((int) anchor.x() - 3, (int) anchor.y() - 3,
                     (int) anchor.x() + 4, (int) anchor.y() + 4,
                     i == snapshot.selectedPointIndex() ? 0xFFFFD166 : 0xFF70C1B3);
@@ -174,6 +211,16 @@ public final class LandscapeDesignerScreen extends Screen {
                         toCanvas(samples.get(i), left, top), 0xFF70C1B3);
             }
         }
+    }
+
+    private void drawHandle(GuiGraphicsExtractor graphics, Vec2 anchorPoint, Vec2 handlePoint,
+                            int left, int top, int color) {
+        if (handlePoint.equals(anchorPoint)) return;
+        Vec2 anchor = toCanvas(anchorPoint, left, top);
+        Vec2 handle = toCanvas(handlePoint, left, top);
+        drawLine(graphics, anchor, handle, color);
+        graphics.fill((int) handle.x() - 3, (int) handle.y() - 3,
+                (int) handle.x() + 4, (int) handle.y() + 4, color);
     }
 
     private Vec2 toCanvas(Vec2 point, int left, int top) {
