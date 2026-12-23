@@ -14,6 +14,14 @@ public final class TerrainGenerator {
 
     private TerrainGenerator() { }
 
+    /** Tests whether a point is inside or directly on a sampled terrain boundary. */
+    public static boolean contains(TerrainBoundary boundary, Vec2 position) {
+        Objects.requireNonNull(boundary, "boundary");
+        Objects.requireNonNull(position, "position");
+        requireFinite(position);
+        return containsOrTouchesBoundary(boundary.points(), position);
+    }
+
     /** Samples a generated elevation from a curve-derived closed boundary. */
     public static double heightAt(TerrainBoundary boundary, Vec2 position, TerrainSettings settings) {
         Objects.requireNonNull(boundary, "boundary");
