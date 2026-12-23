@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "landscape_designer",
+  "version": "${version}",
+  "name": "Landscape Designer",
+  "description": "A curve-based in-world landscape design toolkit.",
+  "authors": ["SwapnilShaurya"],
+  "contact": {
+    "sources": "https://github.com/SwapnilShaurya/minecraft-landscape-designer"
+  },
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.landscapedesigner.LandscapeDesigner"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
