@@ -32,6 +32,11 @@ public final class LandscapeDesignerScreen extends Screen {
         int top = (this.height - PANEL_HEIGHT) / 2;
         int buttonY = top + PANEL_HEIGHT - 30;
 
+        this.addRenderableWidget(Button.builder(Component.literal(previewButtonLabel()), button -> {
+                    LandscapeDesignerClient.PREVIEW_ENABLED = !LandscapeDesignerClient.PREVIEW_ENABLED;
+                    button.setMessage(Component.literal(previewButtonLabel()));
+                })
+                .bounds(left + PANEL_WIDTH - 106, top + 8, 94, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Add point"), button -> addPoint())
                 .bounds(left + 12, buttonY, 82, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Remove point"),
@@ -45,6 +50,10 @@ public final class LandscapeDesignerScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("Clear"),
                         button -> LandscapeDesignerClient.SESSION.clear())
                 .bounds(left + 286, buttonY, 62, 20).build());
+    }
+
+    private static String previewButtonLabel() {
+        return "Preview: " + (LandscapeDesignerClient.PREVIEW_ENABLED ? "ON" : "OFF");
     }
 
     private void addPoint() {
@@ -82,6 +91,8 @@ public final class LandscapeDesignerScreen extends Screen {
         graphics.text(this.font, "Landscape Designer", left + 12, top + 12, 0xFFFFFFFF, true);
         graphics.text(this.font, "Click canvas to add • Drag points to reshape", left + 12,
                 top + 29, 0xFFB8C4CC, false);
+        graphics.text(this.font, "World preview appears 5 blocks ahead of you",
+                left + 12, top + 42, 0xFF91A7B5, false);
         drawCurve(graphics, canvasLeft, canvasTop);
 
         DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();
