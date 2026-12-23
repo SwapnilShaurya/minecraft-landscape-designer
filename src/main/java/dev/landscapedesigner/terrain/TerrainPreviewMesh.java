@@ -26,12 +26,17 @@ public record TerrainPreviewMesh(List<TerrainPreviewEdge> edges) {
                 columns.put(key(column.x(), column.z()), column)));
 
         List<TerrainPreviewEdge> edges = new ArrayList<>();
-        for (TerrainColumn column : columns.values()) {
-            TerrainColumn right = columns.get(key(column.x() + 1, column.z()));
-            if (right != null) edges.add(edge(column, right));
-
-            TerrainColumn forward = columns.get(key(column.x(), column.z() + 1));
-            if (forward != null) edges.add(edge(column, forward));
+        for (List<TerrainColumn> chunkColumns : plan.columnsByChunk().values()) {
+            for (TerrainColumn column : chunkColumns) {
+                if (column.x() != Integer.MAX_VALUE) {
+                    TerrainColumn right = columns.get(key(column.x() + 1, column.z()));
+                    if (right != null) edges.add(edge(column, right));
+                }
+                if (column.z() != Integer.MAX_VALUE) {
+                    TerrainColumn forward = columns.get(key(column.x(), column.z() + 1));
+                    if (forward != null) edges.add(edge(column, forward));
+                }
+            }
         }
         return new TerrainPreviewMesh(edges);
     }
