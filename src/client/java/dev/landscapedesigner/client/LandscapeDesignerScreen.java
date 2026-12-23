@@ -41,6 +41,11 @@ public final class LandscapeDesignerScreen extends Screen {
                     button.setMessage(Component.literal(previewButtonLabel()));
                 })
                 .bounds(left + PANEL_WIDTH - 106, top + 8, 94, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal(terrainPresetButtonLabel()), button -> {
+                    LandscapeDesignerClient.cycleTerrainPreset();
+                    button.setMessage(Component.literal(terrainPresetButtonLabel()));
+                })
+                .bounds(left + 116, top + 8, 132, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Add point"), button -> addPoint())
                 .bounds(left + 12, buttonY, 82, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Remove point"),
@@ -54,6 +59,10 @@ public final class LandscapeDesignerScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("Clear"),
                         button -> LandscapeDesignerClient.SESSION.clear())
                 .bounds(left + 286, buttonY, 62, 20).build());
+    }
+
+    private static String terrainPresetButtonLabel() {
+        return "Terrain: " + LandscapeDesignerClient.selectedTerrainPresetName();
     }
 
     private static String previewButtonLabel() {
@@ -103,6 +112,8 @@ public final class LandscapeDesignerScreen extends Screen {
                 top + 29, 0xFFB8C4CC, false);
         graphics.text(this.font, "World preview appears 5 blocks ahead of you",
                 left + 12, top + 42, 0xFF91A7B5, false);
+        graphics.text(this.font, "Cycle the terrain preset above to change the shape",
+                left + 12, top + 52, 0xFF91A7B5, false);
         drawCurve(graphics, canvasLeft, canvasTop);
 
         DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();

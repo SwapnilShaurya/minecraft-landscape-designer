@@ -23,6 +23,7 @@ import net.minecraft.client.Minecraft;
 public final class LandscapeDesignerClient implements ClientModInitializer {
     public static final DesignSession SESSION = new DesignSession();
     public static boolean PREVIEW_ENABLED = true;
+    public static String SELECTED_PRESET_ID = "rounded_hill";
     private static final KeyMapping OPEN_EDITOR = KeyMappingHelper.registerKeyMapping(
             new KeyMapping("key.landscape_designer.open", InputConstants.Type.KEYBOARD,
                     InputConstants.KEY_N, KeyMapping.Category.MISC)
@@ -40,6 +41,24 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
             }
         });
     }
+    public static String cycleTerrainPreset() {
+        var presets = TerrainPresetCatalog.all();
+        int current = 0;
+        for (int i = 0; i < presets.size(); i++) {
+            if (presets.get(i).id().equals(SELECTED_PRESET_ID)) {
+                current = i;
+                break;
+            }
+        }
+        SELECTED_PRESET_ID = presets.get((current + 1) % presets.size()).id();
+        return presets.get((current + 1) % presets.size()).displayName();
+    }
+
+    public static String selectedTerrainPresetName() {
+        return TerrainPresetCatalog.findById(SELECTED_PRESET_ID)
+                .map(preset -> preset.displayName()).orElse("Unknown");
+    }
+
     /**
      * Emits a temporary, client-only curve preview. Gizmos are collected for this tick
      * and never alter blocks or send world-edit packets.
@@ -102,7 +121,7 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
     ) {
         try {
             TerrainBoundary boundary = TerrainBoundary.fromSpline(spline, 0.5);
-            TerrainSettings settings = TerrainPresetCatalog.findById("rounded_hill")
+            TerrainSettings settings = TerrainPresetCatalog.findById(SELECTED_PRESET_ID)
                     .orElseThrow().createSettings(0.0);
             TerrainPlan plan = TerrainPlanner.createPlan(boundary, settings, 0, 0, 1024);
             TerrainPreviewMesh mesh = TerrainPreviewMesh.fromPlan(plan);
