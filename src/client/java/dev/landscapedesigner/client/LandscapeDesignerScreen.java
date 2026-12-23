@@ -8,6 +8,7 @@ import dev.landscapedesigner.geometry.Vec2;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -17,6 +18,7 @@ public final class LandscapeDesignerScreen extends Screen {
     private static final int PANEL_HEIGHT = 226;
     private static final int CANVAS_WIDTH = 320;
     private static final int CANVAS_HEIGHT = 132;
+    private boolean draggingPoint;
 
     public LandscapeDesignerScreen() {
         super(Component.literal("Landscape Designer"));
@@ -52,8 +54,8 @@ public final class LandscapeDesignerScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractBackground(graphics, mouseX, mouseY, delta);
         int left = (this.width - PANEL_WIDTH) / 2;
         int top = (this.height - PANEL_HEIGHT) / 2;
         int canvasLeft = left + 20;
@@ -63,10 +65,21 @@ public final class LandscapeDesignerScreen extends Screen {
         graphics.fill(left + 1, top + 1, left + PANEL_WIDTH - 1, top + PANEL_HEIGHT - 1, 0xE0262626);
         graphics.fill(canvasLeft, canvasTop, canvasLeft + CANVAS_WIDTH, canvasTop + CANVAS_HEIGHT, 0xFF101820);
         graphics.fill(canvasLeft, canvasTop, canvasLeft + CANVAS_WIDTH, canvasTop + 1, 0xFF59636B);
-        graphics.fill(canvasLeft, canvasTop + CANVAS_HEIGHT - 1, canvasLeft + CANVAS_WIDTH, canvasTop + CANVAS_HEIGHT, 0xFF59636B);
+        graphics.fill(canvasLeft, canvasTop + CANVAS_HEIGHT - 1,
+                canvasLeft + CANVAS_WIDTH, canvasTop + CANVAS_HEIGHT, 0xFF59636B);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        int left = (this.width - PANEL_WIDTH) / 2;
+        int top = (this.height - PANEL_HEIGHT) / 2;
+        int canvasLeft = left + 20;
+        int canvasTop = top + 52;
 
         graphics.text(this.font, "Landscape Designer", left + 12, top + 12, 0xFFFFFFFF, true);
-        graphics.text(this.font, "Curve editor  |  Press O to open", left + 12, top + 29, 0xFFB8C4CC, false);
+        graphics.text(this.font, "Click canvas to add • Drag points to reshape", left + 12,
+                top + 29, 0xFFB8C4CC, false);
         drawCurve(graphics, canvasLeft, canvasTop);
 
         DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();
@@ -75,12 +88,75 @@ public final class LandscapeDesignerScreen extends Screen {
                 left + 14, top + PANEL_HEIGHT - 48, 0xFFE0E0E0, false);
     }
 
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (super.mouseClicked(event, doubleClick)) return true;
+        if (event.button() != 0 || !isInsideCanvas(event.x(), event.y())) return false;
+
+        int canvasLeft = (this.width - PANEL_WIDTH) / 2 + 20;
+        int canvasTop = (this.height - PANEL_HEIGHT) / 2 + 52;
+        int nearest = findNearestPoint(event.x(), event.y(), canvasLeft, canvasTop);
+        if (nearest >= 0) {
+            LandscapeDesignerClient.SESSION.selectControlPoint(nearest);
+            draggingPoint = true;
+        } else {
+            LandscapeDesignerClient.SESSION.addControlPoint(toWorld(event.x(), event.y(), canvasLeft, canvasTop));
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+        if (draggingPoint) {
+            int canvasLeft = (this.width - PANEL_WIDTH) / 2 + 20;
+            int canvasTop = (this.height - PANEL_HEIGHT) / 2 + 52;
+            if (isInsideCanvas(event.x(), event.y())) {
+                LandscapeDesignerClient.SESSION.moveSelectedPoint(
+                        toWorld(event.x(), event.y(), canvasLeft, canvasTop));
+            }
+            return true;
+        }
+        return super.mouseDragged(event, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        draggingPoint = false;
+        return super.mouseReleased(event);
+    }
+
+    private boolean isInsideCanvas(double x, double y) {
+        int left = (this.width - PANEL_WIDTH) / 2 + 20;
+        int top = (this.height - PANEL_HEIGHT) / 2 + 52;
+        return x >= left && x < left + CANVAS_WIDTH && y >= top && y < top + CANVAS_HEIGHT;
+    }
+
+    private int findNearestPoint(double mouseX, double mouseY, int canvasLeft, int canvasTop) {
+        List<ControlPoint> points = LandscapeDesignerClient.SESSION.snapshot().curvePoints();
+        int nearest = -1;
+        double nearestDistance = 10.0;
+        for (int i = 0; i < points.size(); i++) {
+            Vec2 screen = toCanvas(points.get(i).anchor(), canvasLeft, canvasTop);
+            double distance = Math.hypot(screen.x() - mouseX, screen.y() - mouseY);
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = i;
+            }
+        }
+        return nearest;
+    }
+
+    private Vec2 toWorld(double mouseX, double mouseY, int canvasLeft, int canvasTop) {
+        return new Vec2((mouseX - canvasLeft - 18.0) / 18.0,
+                (mouseY - canvasTop - 18.0) / 18.0);
+    }
+
     private void drawCurve(GuiGraphicsExtractor graphics, int left, int top) {
         DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();
         List<ControlPoint> points = snapshot.curvePoints();
         if (points.isEmpty()) {
-            graphics.text(this.font, "Add points to begin shaping your landscape",
-                    left + 24, top + 58, 0xFF9AA7B0, false);
+            graphics.text(this.font, "Click anywhere in this area to place your first point",
+                    left + 16, top + 58, 0xFF9AA7B0, false);
             return;
         }
         for (int i = 0; i < points.size(); i++) {

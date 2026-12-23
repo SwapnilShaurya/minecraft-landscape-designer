@@ -54,3 +54,11 @@ The mod JAR is produced in `build/libs`.
 ## License
 
 All rights reserved until a project license is deliberately selected.
+
+
+## In-game editor prototype
+
+The first client screen is opened with **O** (rebindable in Minecraft's Controls menu).
+It provides a vanilla-style curve canvas, point controls, curve closure, and clear action.
+The next interaction pass adds direct canvas placement and point dragging. The current
+screen is a GUI prototype; it does not modify terrain yet.
