@@ -83,8 +83,7 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         DesignSnapshot snapshot = SESSION.snapshot();
         try {
             TerrainBoundary boundary;
-            if (snapshot.mode() == DesignMode.BRUSH
-                    || (!snapshot.curveClosed() && !snapshot.brushStrokes().isEmpty())) {
+            if (snapshot.mode() == DesignMode.BRUSH) {
                 if (snapshot.brushStrokes().isEmpty()) {
                     client.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(
                             "Draw a brush stroke inside the canvas first."), false);
