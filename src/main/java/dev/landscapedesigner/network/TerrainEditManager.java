@@ -258,6 +258,11 @@ public final class TerrainEditManager {
         }
     }
 
+    public static void clear() {
+        JOBS.clear();
+        UNDO.clear();
+    }
+
     public static void tick(MinecraftServer server) {
         EditJob job = JOBS.peekFirst();
         if (job == null) return;
