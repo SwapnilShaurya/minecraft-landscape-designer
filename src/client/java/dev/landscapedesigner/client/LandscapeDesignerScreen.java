@@ -79,8 +79,14 @@ public final class LandscapeDesignerScreen extends Screen {
                 .bounds(left + 432, top + 198, 72, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Add point"), button -> addPoint())
                 .bounds(left + 12, buttonY, 82, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Remove point"),
-                        button -> LandscapeDesignerClient.SESSION.removeSelectedPoint())
+        this.addRenderableWidget(Button.builder(Component.literal("Remove point/stroke"),
+                        button -> {
+                            if (LandscapeDesignerClient.SESSION.mode() == DesignMode.BRUSH) {
+                                LandscapeDesignerClient.SESSION.removeLastBrushStroke();
+                            } else {
+                                LandscapeDesignerClient.SESSION.removeSelectedPoint();
+                            }
+                        })
                 .bounds(left + 100, buttonY, 92, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Close curve"), button -> {
                     boolean closed = !LandscapeDesignerClient.SESSION.snapshot().curveClosed();
