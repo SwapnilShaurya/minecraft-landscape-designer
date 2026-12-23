@@ -2,10 +2,12 @@ package dev.landscapedesigner.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.landscapedesigner.core.DesignSession;
+import dev.landscapedesigner.core.DesignMode;
+import dev.landscapedesigner.geometry.BrushFootprint;
+import dev.landscapedesigner.geometry.BrushStroke;
 import dev.landscapedesigner.core.DesignSnapshot;
 import dev.landscapedesigner.geometry.PreviewPath;
 import dev.landscapedesigner.network.TerrainApplyPayload;
-import dev.landscapedesigner.terrain.TerrainBoundary;
 import dev.landscapedesigner.terrain.TerrainPalette;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import dev.landscapedesigner.geometry.Spline;
@@ -65,18 +67,40 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         catch (IllegalArgumentException ignored) { return "Natural"; }
     }
 
+    public static String toggleAuthoringMode() {
+        DesignMode next = SESSION.mode() == DesignMode.BRUSH ? DesignMode.CURVE : DesignMode.BRUSH;
+        SESSION.setMode(next);
+        return next == DesignMode.BRUSH ? "Brush" : "Curve";
+    }
+
+    public static String selectedAuthoringModeName() {
+        return SESSION.mode() == DesignMode.BRUSH ? "Brush" : "Curve";
+    }
+
     public static void applyTerrain() {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null) return;
         DesignSnapshot snapshot = SESSION.snapshot();
-        if (!snapshot.curveClosed() || snapshot.curvePoints().size() < 3) {
-            client.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(
-                    "Close a curve with at least 3 points before generating terrain."), false);
-            return;
-        }
         try {
-            Spline spline = new Spline(snapshot.curvePoints(), true);
-            TerrainBoundary boundary = TerrainBoundary.fromSpline(spline, 0.5);
+            TerrainBoundary boundary;
+            if (snapshot.mode() == DesignMode.BRUSH
+                    || (!snapshot.curveClosed() && !snapshot.brushStrokes().isEmpty())) {
+                if (snapshot.brushStrokes().isEmpty()) {
+                    client.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(
+                            "Draw a brush stroke inside the canvas first."), false);
+                    return;
+                }
+                BrushStroke stroke = snapshot.brushStrokes().getLast();
+                boundary = new TerrainBoundary(BrushFootprint.outline(stroke));
+            } else {
+                if (!snapshot.curveClosed() || snapshot.curvePoints().size() < 3) {
+                    client.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(
+                            "Close a curve with at least 3 points before generating terrain."), false);
+                    return;
+                }
+                Spline spline = new Spline(snapshot.curvePoints(), true);
+                boundary = TerrainBoundary.fromSpline(spline, 0.5);
+            }
             if (boundary.points().size() > 256) {
                 client.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(
                         "This outline is too detailed. Simplify it before generating."), false);
@@ -144,11 +168,6 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
      */
     private static void emitWorldPreview(Minecraft client) {
         DesignSnapshot snapshot = SESSION.snapshot();
-        if (snapshot.curvePoints().size() < 2) return;
-
-        Spline spline = new Spline(snapshot.curvePoints(), snapshot.curveClosed());
-        PreviewPath path = PreviewPath.fromSpline(spline, 0.25, 0.0);
-
         net.minecraft.world.phys.Vec3 look = client.player.getLookAngle();
         net.minecraft.world.phys.Vec3 forward =
                 new net.minecraft.world.phys.Vec3(look.x, 0.0, look.z);
@@ -164,6 +183,21 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         net.minecraft.world.phys.Vec3 rotatedForward = forward.scale(Math.cos(angle)).subtract(right.scale(Math.sin(angle)));
         net.minecraft.world.phys.Vec3 origin = client.player.position()
                 .add(forward.scale(PREVIEW_DISTANCE)).add(0.0, 0.15, 0.0);
+
+        if (snapshot.mode() == DesignMode.BRUSH && !snapshot.brushStrokes().isEmpty()) {
+            BrushStroke stroke = snapshot.brushStrokes().getLast();
+            try {
+                emitBoundaryPreview(client, new TerrainBoundary(BrushFootprint.outline(stroke)),
+                        origin, rotatedRight, rotatedForward);
+            } catch (IllegalArgumentException ignored) {
+                // Invalid brush footprints simply do not produce a world preview.
+            }
+            return;
+        }
+
+        if (snapshot.curvePoints().size() < 2) return;
+        Spline spline = new Spline(snapshot.curvePoints(), snapshot.curveClosed());
+        PreviewPath path = PreviewPath.fromSpline(spline, 0.25, 0.0);
 
         double minX = path.points().stream().mapToDouble(Vec3::x).min().orElse(0.0);
         double maxX = path.points().stream().mapToDouble(Vec3::x).max().orElse(0.0);
@@ -184,29 +218,47 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
             net.minecraft.world.phys.Vec3 world =
                     new net.minecraft.world.phys.Vec3(horizontal.x, groundY + 0.15, horizontal.z);
             if (first == null) first = world;
-            if (previous != null) {
-                Gizmos.line(previous, world, 0xFF62D6C5, 2.0F);
-            }
+            if (previous != null) Gizmos.line(previous, world, 0xFF62D6C5, 2.0F);
             previous = world;
         }
         if (path.closed() && previous != null && first != null) {
             Gizmos.line(previous, first, 0xFF62D6C5, 2.0F);
-            emitTerrainMeshPreview(client, spline, path, origin, rotatedRight, rotatedForward, centerX, centerZ);
+            emitTerrainMeshPreview(client, TerrainBoundary.fromSpline(spline, 0.5),
+                    origin, rotatedRight, rotatedForward, centerX, centerZ);
         }
     }
 
+    private static void emitBoundaryPreview(
+            Minecraft client, TerrainBoundary boundary, net.minecraft.world.phys.Vec3 origin,
+            net.minecraft.world.phys.Vec3 right, net.minecraft.world.phys.Vec3 forward
+    ) {
+        double minX = boundary.points().stream().mapToDouble(point -> point.x()).min().orElse(0.0);
+        double maxX = boundary.points().stream().mapToDouble(point -> point.x()).max().orElse(0.0);
+        double minZ = boundary.points().stream().mapToDouble(point -> point.y()).min().orElse(0.0);
+        double maxZ = boundary.points().stream().mapToDouble(point -> point.y()).max().orElse(0.0);
+        double centerX = (minX + maxX) * 0.5;
+        double centerZ = (minZ + maxZ) * 0.5;
+        net.minecraft.world.phys.Vec3 first = null;
+        net.minecraft.world.phys.Vec3 previous = null;
+        for (dev.landscapedesigner.geometry.Vec2 point : boundary.points()) {
+            net.minecraft.world.phys.Vec3 world = toWorldPreviewPoint(
+                    client, new Vec3(point.x(), 0.0, point.y()), origin, right, forward, centerX, centerZ);
+            if (first == null) first = world;
+            if (previous != null) Gizmos.line(previous, world, 0xFFFFB86C, 2.0F);
+            previous = world;
+        }
+        if (previous != null && first != null) Gizmos.line(previous, first, 0xFFFFB86C, 2.0F);
+        emitTerrainMeshPreview(client, boundary, origin, right, forward, centerX, centerZ);
+    }
+
     private static void emitTerrainMeshPreview(
-            Minecraft client,
-            Spline spline,
-            PreviewPath path,
+            Minecraft client, TerrainBoundary boundary,
             net.minecraft.world.phys.Vec3 origin,
             net.minecraft.world.phys.Vec3 right,
             net.minecraft.world.phys.Vec3 forward,
-            double centerX,
-            double centerZ
+            double centerX, double centerZ
     ) {
         try {
-            TerrainBoundary boundary = TerrainBoundary.fromSpline(spline, 0.5);
             TerrainSettings presetSettings = TerrainPresetCatalog.findById(SELECTED_PRESET_ID)
                     .orElseThrow().createSettings(0.0);
             TerrainSettings settings = new TerrainSettings(presetSettings.profile(),
@@ -224,7 +276,7 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
                 Gizmos.line(start, end, 0xFF62D6C5, 1.25F);
             }
         } catch (IllegalArgumentException ignored) {
-            // Oversized or degenerate outlines still retain their safe curve-only preview.
+            // Oversized or degenerate outlines retain their boundary-only preview.
         }
     }
 
@@ -241,4 +293,5 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         int groundY = client.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         return new net.minecraft.world.phys.Vec3(horizontal.x, groundY + point.y(), horizontal.z);
     }
+
 }
