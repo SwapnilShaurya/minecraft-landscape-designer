@@ -44,7 +44,7 @@ public final class TerrainEditManager {
         var server = player.level().getServer();
         var hostProfile = server.getSingleplayerProfile();
         boolean isSingleplayerHost = server.isSingleplayer()
-                && hostProfile != null && hostProfile.getId().equals(player.getUUID());
+                && hostProfile != null && hostProfile.id().equals(player.getUUID());
         if (!isSingleplayerHost
                 && !player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
             player.sendSystemMessage(Component.literal(
