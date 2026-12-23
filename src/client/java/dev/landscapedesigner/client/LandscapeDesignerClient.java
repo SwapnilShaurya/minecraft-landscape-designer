@@ -202,8 +202,7 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
             double centerZ
     ) {
         try {
-            TerrainBoundary originalBoundary = TerrainBoundary.fromSpline(spline, 0.5);
-            TerrainBoundary boundary = transformBoundary(originalBoundary, centerX, centerZ, right, forward);
+            TerrainBoundary boundary = TerrainBoundary.fromSpline(spline, 0.5);
             TerrainSettings presetSettings = TerrainPresetCatalog.findById(SELECTED_PRESET_ID)
                     .orElseThrow().createSettings(0.0);
             TerrainSettings settings = new TerrainSettings(presetSettings.profile(),
@@ -223,22 +222,6 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         } catch (IllegalArgumentException ignored) {
             // Oversized or degenerate outlines still retain their safe curve-only preview.
         }
-    }
-
-    private static TerrainBoundary transformBoundary(
-            TerrainBoundary boundary, double centerX, double centerZ,
-            net.minecraft.world.phys.Vec3 right, net.minecraft.world.phys.Vec3 forward
-    ) {
-        double angle = Math.toRadians(ROTATION_DEGREES);
-        net.minecraft.world.phys.Vec3 rotatedRight = right.scale(Math.cos(angle)).add(forward.scale(Math.sin(angle)));
-        net.minecraft.world.phys.Vec3 rotatedForward = forward.scale(Math.cos(angle)).subtract(right.scale(Math.sin(angle)));
-        return new TerrainBoundary(boundary.points().stream().map(point -> {
-            double x = point.x() - centerX;
-            double z = point.y() - centerZ;
-            return new dev.landscapedesigner.geometry.Vec2(
-                    rotatedRight.x * x + rotatedForward.x * z,
-                    rotatedRight.z * x + rotatedForward.z * z);
-        }).toList());
     }
 
     private static net.minecraft.world.phys.Vec3 toWorldPreviewPoint(
