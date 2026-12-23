@@ -15,7 +15,7 @@ import java.util.List;
 
 public final class LandscapeDesignerScreen extends Screen {
     private static final int PANEL_WIDTH = 520;
-    private static final int PANEL_HEIGHT = 226;
+    private static final int PANEL_HEIGHT = 282;
     private static final int CANVAS_WIDTH = 320;
     private static final int CANVAS_HEIGHT = 132;
     private static boolean editorOpen;
@@ -48,7 +48,24 @@ public final class LandscapeDesignerScreen extends Screen {
                 .bounds(left + 116, top + 8, 132, 20).build());
         addScaleControl(left + 356, top + 68, "Height", 0);
         addScaleControl(left + 356, top + 102, "Width", 1);
+        this.addRenderableWidget(Button.builder(Component.literal(paletteButtonLabel()), button -> {
+                    LandscapeDesignerClient.cycleTerrainPalette();
+                    button.setMessage(Component.literal(paletteButtonLabel()));
+                })
+                .bounds(left + 254, top + 8, 144, 20).build());
         addScaleControl(left + 356, top + 136, "Smoothness", 2);
+        this.addRenderableWidget(Button.builder(Component.literal("Rotate -15°"),
+                        button -> LandscapeDesignerClient.rotatePreview(-15))
+                .bounds(left + 356, top + 170, 72, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Rotate +15°"),
+                        button -> LandscapeDesignerClient.rotatePreview(15))
+                .bounds(left + 432, top + 170, 72, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Nearer"),
+                        button -> LandscapeDesignerClient.adjustPreviewDistance(-1))
+                .bounds(left + 356, top + 198, 72, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Farther"),
+                        button -> LandscapeDesignerClient.adjustPreviewDistance(1))
+                .bounds(left + 432, top + 198, 72, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Add point"), button -> addPoint())
                 .bounds(left + 12, buttonY, 82, 20).build());
         this.addRenderableWidget(Button.builder(Component.literal("Remove point"),
@@ -62,6 +79,12 @@ public final class LandscapeDesignerScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("Clear"),
                         button -> LandscapeDesignerClient.SESSION.clear())
                 .bounds(left + 286, buttonY, 62, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Apply"),
+                        button -> LandscapeDesignerClient.applyTerrain())
+                .bounds(left + 356, buttonY, 72, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Undo"),
+                        button -> LandscapeDesignerClient.undoTerrain())
+                .bounds(left + 432, buttonY, 72, 20).build());
     }
 
     private void addScaleControl(int x, int y, String label, int parameter) {
@@ -75,6 +98,10 @@ public final class LandscapeDesignerScreen extends Screen {
 
     private static String scaleText(double value) {
         return String.format(java.util.Locale.ROOT, "x%.1f", value);
+    }
+
+    private static String paletteButtonLabel() {
+        return "Material: " + LandscapeDesignerClient.selectedTerrainPaletteName();
     }
 
     private static String terrainPresetButtonLabel() {
@@ -135,6 +162,10 @@ public final class LandscapeDesignerScreen extends Screen {
                 left + 356, top + 108, 0xFFE0E0E0, false);
         graphics.text(this.font, "Smooth  " + scaleText(LandscapeDesignerClient.SMOOTHNESS_SCALE),
                 left + 356, top + 142, 0xFFE0E0E0, false);
+        graphics.text(this.font, "Rotation: " + Math.round(LandscapeDesignerClient.ROTATION_DEGREES) + "°",
+                left + 356, top + 224, 0xFFE0E0E0, false);
+        graphics.text(this.font, "Distance: " + String.format(java.util.Locale.ROOT, "%.0f", LandscapeDesignerClient.PREVIEW_DISTANCE),
+                left + 432, top + 224, 0xFFE0E0E0, false);
         drawCurve(graphics, canvasLeft, canvasTop);
 
         DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();
