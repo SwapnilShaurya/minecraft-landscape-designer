@@ -110,10 +110,8 @@ public final class LandscapeDesignerScreen extends Screen {
         graphics.text(this.font, "Landscape Designer", left + 12, top + 12, 0xFFFFFFFF, true);
         graphics.text(this.font, "Click canvas to add • Drag points to reshape", left + 12,
                 top + 29, 0xFFB8C4CC, false);
-        graphics.text(this.font, "World preview appears 5 blocks ahead of you",
+        graphics.text(this.font, "World preview appears 5 blocks ahead • preset above",
                 left + 12, top + 42, 0xFF91A7B5, false);
-        graphics.text(this.font, "Cycle the terrain preset above to change the shape",
-                left + 12, top + 52, 0xFF91A7B5, false);
         drawCurve(graphics, canvasLeft, canvasTop);
 
         DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();
