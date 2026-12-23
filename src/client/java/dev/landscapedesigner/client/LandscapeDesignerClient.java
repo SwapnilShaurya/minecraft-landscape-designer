@@ -70,7 +70,7 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         if (client.player == null || client.level == null) return;
         DesignSnapshot snapshot = SESSION.snapshot();
         if (!snapshot.curveClosed() || snapshot.curvePoints().size() < 3) {
-            client.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+            client.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(
                     "Close a curve with at least 3 points before generating terrain."), false);
             return;
         }
@@ -78,17 +78,17 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
             Spline spline = new Spline(snapshot.curvePoints(), true);
             TerrainBoundary boundary = TerrainBoundary.fromSpline(spline, 0.5);
             if (boundary.points().size() > 256) {
-                client.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                client.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(
                         "This outline is too detailed. Simplify it before generating."), false);
                 return;
             }
             ClientPlayNetworking.send(new TerrainApplyPayload(false, boundary.points(),
                     SELECTED_PRESET_ID, SELECTED_PALETTE_ID, HEIGHT_SCALE, WIDTH_SCALE,
                     SMOOTHNESS_SCALE, ROTATION_DEGREES, PREVIEW_DISTANCE));
-            client.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+            client.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(
                     "Terrain generation request sent to the server."), false);
         } catch (IllegalArgumentException exception) {
-            client.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+            client.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(
                     "Cannot generate this outline: " + exception.getMessage()), false);
         }
     }
