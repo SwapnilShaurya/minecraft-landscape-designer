@@ -31,7 +31,7 @@ Use Gradle 9.9.4 with a Java 25 JDK:
 gradle build
 ```
 
-The remapped mod JAR is produced in `build/libs`.
+The mod JAR is produced in `build/libs`.
 
 ## Roadmap
 
