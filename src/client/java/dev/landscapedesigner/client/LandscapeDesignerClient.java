@@ -198,11 +198,21 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         if (snapshot.curvePoints().size() < 2) return;
         Spline spline = new Spline(snapshot.curvePoints(), snapshot.curveClosed());
         PreviewPath path = PreviewPath.fromSpline(spline, 0.25, 0.0);
+        TerrainBoundary terrainBoundary = path.closed()
+                ? TerrainBoundary.fromSpline(spline, 0.5) : null;
 
-        double minX = path.points().stream().mapToDouble(Vec3::x).min().orElse(0.0);
-        double maxX = path.points().stream().mapToDouble(Vec3::x).max().orElse(0.0);
-        double minZ = path.points().stream().mapToDouble(Vec3::z).min().orElse(0.0);
-        double maxZ = path.points().stream().mapToDouble(Vec3::z).max().orElse(0.0);
+        double minX = terrainBoundary != null
+                ? terrainBoundary.points().stream().mapToDouble(point -> point.x()).min().orElse(0.0)
+                : path.points().stream().mapToDouble(Vec3::x).min().orElse(0.0);
+        double maxX = terrainBoundary != null
+                ? terrainBoundary.points().stream().mapToDouble(point -> point.x()).max().orElse(0.0)
+                : path.points().stream().mapToDouble(Vec3::x).max().orElse(0.0);
+        double minZ = terrainBoundary != null
+                ? terrainBoundary.points().stream().mapToDouble(point -> point.y()).min().orElse(0.0)
+                : path.points().stream().mapToDouble(Vec3::z).min().orElse(0.0);
+        double maxZ = terrainBoundary != null
+                ? terrainBoundary.points().stream().mapToDouble(point -> point.y()).max().orElse(0.0)
+                : path.points().stream().mapToDouble(Vec3::z).max().orElse(0.0);
         double centerX = (minX + maxX) * 0.5;
         double centerZ = (minZ + maxZ) * 0.5;
 
@@ -223,7 +233,7 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         }
         if (path.closed() && previous != null && first != null) {
             Gizmos.line(previous, first, 0xFF62D6C5, 2.0F);
-            emitTerrainMeshPreview(client, TerrainBoundary.fromSpline(spline, 0.5),
+            emitTerrainMeshPreview(client, terrainBoundary,
                     origin, rotatedRight, rotatedForward, centerX, centerZ);
         }
     }
