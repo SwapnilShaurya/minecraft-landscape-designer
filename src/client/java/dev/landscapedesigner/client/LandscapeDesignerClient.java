@@ -4,6 +4,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.landscapedesigner.core.DesignSession;
 import dev.landscapedesigner.core.DesignSnapshot;
 import dev.landscapedesigner.geometry.PreviewPath;
+import dev.landscapedesigner.network.TerrainApplyPayload;
+import dev.landscapedesigner.terrain.TerrainBoundary;
+import dev.landscapedesigner.terrain.TerrainPalette;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import dev.landscapedesigner.geometry.Spline;
 import dev.landscapedesigner.geometry.Vec3;
 import dev.landscapedesigner.terrain.TerrainBoundary;
@@ -19,6 +23,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 public final class LandscapeDesignerClient implements ClientModInitializer {
     public static final DesignSession SESSION = new DesignSession();
@@ -27,6 +32,9 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
     public static double HEIGHT_SCALE = 1.0;
     public static double WIDTH_SCALE = 1.0;
     public static double SMOOTHNESS_SCALE = 1.0;
+    public static float ROTATION_DEGREES = 0.0F;
+    public static float PREVIEW_DISTANCE = 5.0F;
+    public static String SELECTED_PALETTE_ID = "natural";
 
     /** Adjusts preview-only terrain shaping controls; values remain within safe bounds. */
     public static void adjustTerrainParameter(int parameter, double delta) {
@@ -36,6 +44,60 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
             case 2 -> SMOOTHNESS_SCALE = clampScale(SMOOTHNESS_SCALE + delta);
             default -> throw new IllegalArgumentException("Unknown terrain parameter: " + parameter);
         }
+    }
+
+    public static void rotatePreview(float delta) {
+        ROTATION_DEGREES = ((ROTATION_DEGREES + delta + 540.0F) % 360.0F) - 180.0F;
+    }
+
+    public static void adjustPreviewDistance(float delta) {
+        PREVIEW_DISTANCE = Math.max(3.0F, Math.min(12.0F, PREVIEW_DISTANCE + delta));
+    }
+
+    public static String cycleTerrainPalette() {
+        TerrainPalette next = TerrainPalette.next(SELECTED_PALETTE_ID);
+        SELECTED_PALETTE_ID = next.id();
+        return next.name();
+    }
+
+    public static String selectedTerrainPaletteName() {
+        try { return TerrainPalette.byId(SELECTED_PALETTE_ID).name(); }
+        catch (IllegalArgumentException ignored) { return "Natural"; }
+    }
+
+    public static void applyTerrain() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.level == null) return;
+        DesignSnapshot snapshot = SESSION.snapshot();
+        if (!snapshot.curveClosed() || snapshot.curvePoints().size() < 3) {
+            client.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "Close a curve with at least 3 points before generating terrain."), false);
+            return;
+        }
+        try {
+            Spline spline = new Spline(snapshot.curvePoints(), true);
+            TerrainBoundary boundary = TerrainBoundary.fromSpline(spline, 0.5);
+            if (boundary.points().size() > 256) {
+                client.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                        "This outline is too detailed. Simplify it before generating."), false);
+                return;
+            }
+            ClientPlayNetworking.send(new TerrainApplyPayload(false, boundary.points(),
+                    SELECTED_PRESET_ID, SELECTED_PALETTE_ID, HEIGHT_SCALE, WIDTH_SCALE,
+                    SMOOTHNESS_SCALE, ROTATION_DEGREES, PREVIEW_DISTANCE));
+            client.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "Terrain generation request sent to the server."), false);
+        } catch (IllegalArgumentException exception) {
+            client.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "Cannot generate this outline: " + exception.getMessage()), false);
+        }
+    }
+
+    public static void undoTerrain() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null) return;
+        ClientPlayNetworking.send(new TerrainApplyPayload(true, java.util.List.of(),
+                "", "", 1, 1, 1, 0, 5));
     }
 
     private static double clampScale(double value) {
@@ -53,7 +115,7 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
                 client.gui.setScreen(new LandscapeDesignerScreen());
             }
             if (PREVIEW_ENABLED && client.player != null
-                    && LandscapeDesignerScreen.isEditorOpen()) {
+                    && client.level != null && LandscapeDesignerScreen.isEditorOpen()) {
                 emitWorldPreview(client);
             }
         });
@@ -97,8 +159,11 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         }
         net.minecraft.world.phys.Vec3 right =
                 new net.minecraft.world.phys.Vec3(-forward.z, 0.0, forward.x);
+        double angle = Math.toRadians(ROTATION_DEGREES);
+        net.minecraft.world.phys.Vec3 rotatedRight = right.scale(Math.cos(angle)).add(forward.scale(Math.sin(angle)));
+        net.minecraft.world.phys.Vec3 rotatedForward = forward.scale(Math.cos(angle)).subtract(right.scale(Math.sin(angle)));
         net.minecraft.world.phys.Vec3 origin = client.player.position()
-                .add(forward.scale(5.0)).add(0.0, 0.15, 0.0);
+                .add(forward.scale(PREVIEW_DISTANCE)).add(0.0, 0.15, 0.0);
 
         double minX = path.points().stream().mapToDouble(Vec3::x).min().orElse(0.0);
         double maxX = path.points().stream().mapToDouble(Vec3::x).max().orElse(0.0);
@@ -113,7 +178,7 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
             double localX = point.x() - centerX;
             double localZ = point.z() - centerZ;
             net.minecraft.world.phys.Vec3 world = origin
-                    .add(right.scale(localX)).add(forward.scale(localZ));
+                    .add(rotatedRight.scale(localX)).add(rotatedForward.scale(localZ));
             if (first == null) first = world;
             if (previous != null) {
                 Gizmos.line(previous, world, 0xFF62D6C5, 2.0F);
@@ -122,7 +187,7 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         }
         if (path.closed() && previous != null && first != null) {
             Gizmos.line(previous, first, 0xFF62D6C5, 2.0F);
-            emitTerrainMeshPreview(client, spline, path, origin, right, forward, centerX, centerZ);
+            emitTerrainMeshPreview(client, spline, path, origin, rotatedRight, rotatedForward, centerX, centerZ);
         }
     }
 
@@ -137,7 +202,8 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
             double centerZ
     ) {
         try {
-            TerrainBoundary boundary = TerrainBoundary.fromSpline(spline, 0.5);
+            TerrainBoundary originalBoundary = TerrainBoundary.fromSpline(spline, 0.5);
+            TerrainBoundary boundary = transformBoundary(originalBoundary, centerX, centerZ, right, forward);
             TerrainSettings presetSettings = TerrainPresetCatalog.findById(SELECTED_PRESET_ID)
                     .orElseThrow().createSettings(0.0);
             TerrainSettings settings = new TerrainSettings(presetSettings.profile(),
@@ -149,9 +215,9 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
             TerrainPreviewMesh mesh = TerrainPreviewMesh.fromPlan(plan);
             for (TerrainPreviewEdge edge : mesh.edges()) {
                 net.minecraft.world.phys.Vec3 start = toWorldPreviewPoint(
-                        edge.start(), origin, right, forward, centerX, centerZ);
+                        client, edge.start(), origin, right, forward);
                 net.minecraft.world.phys.Vec3 end = toWorldPreviewPoint(
-                        edge.end(), origin, right, forward, centerX, centerZ);
+                        client, edge.end(), origin, right, forward);
                 Gizmos.line(start, end, 0xFF62D6C5, 1.25F);
             }
         } catch (IllegalArgumentException ignored) {
@@ -159,16 +225,30 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
         }
     }
 
-    private static net.minecraft.world.phys.Vec3 toWorldPreviewPoint(
-            Vec3 point,
-            net.minecraft.world.phys.Vec3 origin,
-            net.minecraft.world.phys.Vec3 right,
-            net.minecraft.world.phys.Vec3 forward,
-            double centerX,
-            double centerZ
+    private static TerrainBoundary transformBoundary(
+            TerrainBoundary boundary, double centerX, double centerZ,
+            net.minecraft.world.phys.Vec3 right, net.minecraft.world.phys.Vec3 forward
     ) {
-        double localX = point.x() - centerX;
-        double localZ = point.z() - centerZ;
-        return origin.add(right.scale(localX)).add(forward.scale(localZ)).add(0.0, point.y(), 0.0);
+        double angle = Math.toRadians(ROTATION_DEGREES);
+        net.minecraft.world.phys.Vec3 rotatedRight = right.scale(Math.cos(angle)).add(forward.scale(Math.sin(angle)));
+        net.minecraft.world.phys.Vec3 rotatedForward = forward.scale(Math.cos(angle)).subtract(right.scale(Math.sin(angle)));
+        return new TerrainBoundary(boundary.points().stream().map(point -> {
+            double x = point.x() - centerX;
+            double z = point.y() - centerZ;
+            return new dev.landscapedesigner.geometry.Vec2(
+                    rotatedRight.x * x + rotatedForward.x * z,
+                    rotatedRight.z * x + rotatedForward.z * z);
+        }).toList());
+    }
+
+    private static net.minecraft.world.phys.Vec3 toWorldPreviewPoint(
+            Minecraft client, Vec3 point, net.minecraft.world.phys.Vec3 origin,
+            net.minecraft.world.phys.Vec3 right, net.minecraft.world.phys.Vec3 forward
+    ) {
+        net.minecraft.world.phys.Vec3 horizontal = origin.add(right.scale(point.x())).add(forward.scale(point.z()));
+        int x = net.minecraft.util.Mth.floor(horizontal.x);
+        int z = net.minecraft.util.Mth.floor(horizontal.z);
+        int groundY = client.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        return new net.minecraft.world.phys.Vec3(horizontal.x, groundY + point.y(), horizontal.z);
     }
 }
