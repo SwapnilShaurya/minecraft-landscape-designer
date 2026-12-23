@@ -18,6 +18,7 @@ public final class LandscapeDesignerScreen extends Screen {
     private static final int PANEL_HEIGHT = 226;
     private static final int CANVAS_WIDTH = 320;
     private static final int CANVAS_HEIGHT = 132;
+    private static boolean editorOpen;
     private boolean draggingPoint;
     // 1 = incoming handle (middle mouse), 2 = outgoing handle (right mouse).
     private int draggingHandle;
@@ -26,8 +27,11 @@ public final class LandscapeDesignerScreen extends Screen {
         super(Component.literal("Landscape Designer"));
     }
 
+    public static boolean isEditorOpen() { return editorOpen; }
+
     @Override
     protected void init() {
+        editorOpen = true;
         int left = (this.width - PANEL_WIDTH) / 2;
         int top = (this.height - PANEL_HEIGHT) / 2;
         int buttonY = top + PANEL_HEIGHT - 30;
@@ -54,6 +58,12 @@ public final class LandscapeDesignerScreen extends Screen {
 
     private static String previewButtonLabel() {
         return "Preview: " + (LandscapeDesignerClient.PREVIEW_ENABLED ? "ON" : "OFF");
+    }
+
+    @Override
+    public void removed() {
+        editorOpen = false;
+        super.removed();
     }
 
     private void addPoint() {
