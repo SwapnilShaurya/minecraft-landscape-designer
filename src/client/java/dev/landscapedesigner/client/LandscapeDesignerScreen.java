@@ -1,0 +1,118 @@
+package dev.landscapedesigner.client;
+
+import dev.landscapedesigner.core.DesignSnapshot;
+import dev.landscapedesigner.geometry.BezierCurve;
+import dev.landscapedesigner.geometry.ControlPoint;
+import dev.landscapedesigner.geometry.Spline;
+import dev.landscapedesigner.geometry.Vec2;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+import java.util.List;
+
+public final class LandscapeDesignerScreen extends Screen {
+    private static final int PANEL_WIDTH = 360;
+    private static final int PANEL_HEIGHT = 226;
+    private static final int CANVAS_WIDTH = 320;
+    private static final int CANVAS_HEIGHT = 132;
+
+    public LandscapeDesignerScreen() {
+        super(Component.literal("Landscape Designer"));
+    }
+
+    @Override
+    protected void init() {
+        int left = (this.width - PANEL_WIDTH) / 2;
+        int top = (this.height - PANEL_HEIGHT) / 2;
+        int buttonY = top + PANEL_HEIGHT - 30;
+
+        this.addRenderableWidget(Button.builder(Component.literal("Add point"), button -> addPoint())
+                .bounds(left + 12, buttonY, 82, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Remove point"),
+                        button -> LandscapeDesignerClient.SESSION.removeSelectedPoint())
+                .bounds(left + 100, buttonY, 92, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Close curve"), button -> {
+                    boolean closed = !LandscapeDesignerClient.SESSION.snapshot().curveClosed();
+                    LandscapeDesignerClient.SESSION.setCurveClosed(closed);
+                })
+                .bounds(left + 198, buttonY, 82, 20).build());
+        this.addRenderableWidget(Button.builder(Component.literal("Clear"),
+                        button -> LandscapeDesignerClient.SESSION.clear())
+                .bounds(left + 286, buttonY, 62, 20).build());
+    }
+
+    private void addPoint() {
+        DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();
+        int index = snapshot.curvePoints().size();
+        double x = 1.5 + index * 3.2;
+        double y = 2.5 + (index % 2 == 0 ? 0.0 : 2.0);
+        LandscapeDesignerClient.SESSION.addControlPoint(new Vec2(x, y));
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        int left = (this.width - PANEL_WIDTH) / 2;
+        int top = (this.height - PANEL_HEIGHT) / 2;
+        int canvasLeft = left + 20;
+        int canvasTop = top + 52;
+
+        graphics.fill(left, top, left + PANEL_WIDTH, top + PANEL_HEIGHT, 0xE0101010);
+        graphics.fill(left + 1, top + 1, left + PANEL_WIDTH - 1, top + PANEL_HEIGHT - 1, 0xE0262626);
+        graphics.fill(canvasLeft, canvasTop, canvasLeft + CANVAS_WIDTH, canvasTop + CANVAS_HEIGHT, 0xFF101820);
+        graphics.fill(canvasLeft, canvasTop, canvasLeft + CANVAS_WIDTH, canvasTop + 1, 0xFF59636B);
+        graphics.fill(canvasLeft, canvasTop + CANVAS_HEIGHT - 1, canvasLeft + CANVAS_WIDTH, canvasTop + CANVAS_HEIGHT, 0xFF59636B);
+
+        graphics.text(this.font, "Landscape Designer", left + 12, top + 12, 0xFFFFFFFF, true);
+        graphics.text(this.font, "Curve editor  |  Press O to open", left + 12, top + 29, 0xFFB8C4CC, false);
+        drawCurve(graphics, canvasLeft, canvasTop);
+
+        DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();
+        graphics.text(this.font, "Points: " + snapshot.curvePoints().size()
+                + "    " + (snapshot.curveClosed() ? "Closed" : "Open"),
+                left + 14, top + PANEL_HEIGHT - 48, 0xFFE0E0E0, false);
+    }
+
+    private void drawCurve(GuiGraphicsExtractor graphics, int left, int top) {
+        DesignSnapshot snapshot = LandscapeDesignerClient.SESSION.snapshot();
+        List<ControlPoint> points = snapshot.curvePoints();
+        if (points.isEmpty()) {
+            graphics.text(this.font, "Add points to begin shaping your landscape",
+                    left + 24, top + 58, 0xFF9AA7B0, false);
+            return;
+        }
+        for (int i = 0; i < points.size(); i++) {
+            Vec2 anchor = toCanvas(points.get(i).anchor(), left, top);
+            graphics.fill((int) anchor.x() - 3, (int) anchor.y() - 3,
+                    (int) anchor.x() + 4, (int) anchor.y() + 4,
+                    i == snapshot.selectedPointIndex() ? 0xFFFFD166 : 0xFF70C1B3);
+        }
+        if (points.size() < 2) return;
+        Spline spline = new Spline(points, snapshot.curveClosed());
+        for (BezierCurve segment : spline.segments()) {
+            List<Vec2> samples = segment.sample(48);
+            for (int i = 1; i < samples.size(); i++) {
+                drawLine(graphics, toCanvas(samples.get(i - 1), left, top),
+                        toCanvas(samples.get(i), left, top), 0xFF70C1B3);
+            }
+        }
+    }
+
+    private Vec2 toCanvas(Vec2 point, int left, int top) {
+        return new Vec2(left + 18 + point.x() * 18.0, top + 18 + point.y() * 18.0);
+    }
+
+    private void drawLine(GuiGraphicsExtractor graphics, Vec2 from, Vec2 to, int color) {
+        double dx = to.x() - from.x();
+        double dy = to.y() - from.y();
+        int steps = Math.max(1, (int) Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
+        for (int i = 0; i <= steps; i++) {
+            double t = (double) i / steps;
+            int x = (int) Math.round(from.x() + dx * t);
+            int y = (int) Math.round(from.y() + dy * t);
+            graphics.fill(x, y, x + 2, y + 2, color);
+        }
+    }
+}
