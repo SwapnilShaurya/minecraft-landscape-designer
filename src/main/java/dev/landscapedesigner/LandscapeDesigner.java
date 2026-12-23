@@ -1,6 +1,7 @@
 package dev.landscapedesigner;
 
 import net.fabricmc.api.ModInitializer;
+import dev.landscapedesigner.network.TerrainNetwork;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -11,6 +12,7 @@ public final class LandscapeDesigner implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        LOGGER.info("Landscape Designer initialized. Geometry core is ready.");
+        TerrainNetwork.initialize();
+        LOGGER.info("Landscape Designer initialized. Server-authoritative terrain editing is ready.");
     }
 }
