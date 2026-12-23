@@ -24,6 +24,23 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
     public static final DesignSession SESSION = new DesignSession();
     public static boolean PREVIEW_ENABLED = true;
     public static String SELECTED_PRESET_ID = "rounded_hill";
+    public static double HEIGHT_SCALE = 1.0;
+    public static double WIDTH_SCALE = 1.0;
+    public static double SMOOTHNESS_SCALE = 1.0;
+
+    /** Adjusts preview-only terrain shaping controls; values remain within safe bounds. */
+    public static void adjustTerrainParameter(int parameter, double delta) {
+        switch (parameter) {
+            case 0 -> HEIGHT_SCALE = clampScale(HEIGHT_SCALE + delta);
+            case 1 -> WIDTH_SCALE = clampScale(WIDTH_SCALE + delta);
+            case 2 -> SMOOTHNESS_SCALE = clampScale(SMOOTHNESS_SCALE + delta);
+            default -> throw new IllegalArgumentException("Unknown terrain parameter: " + parameter);
+        }
+    }
+
+    private static double clampScale(double value) {
+        return Math.max(0.5, Math.min(2.0, Math.round(value * 100.0) / 100.0));
+    }
     private static final KeyMapping OPEN_EDITOR = KeyMappingHelper.registerKeyMapping(
             new KeyMapping("key.landscape_designer.open", InputConstants.Type.KEYBOARD,
                     InputConstants.KEY_N, KeyMapping.Category.MISC)
@@ -121,8 +138,13 @@ public final class LandscapeDesignerClient implements ClientModInitializer {
     ) {
         try {
             TerrainBoundary boundary = TerrainBoundary.fromSpline(spline, 0.5);
-            TerrainSettings settings = TerrainPresetCatalog.findById(SELECTED_PRESET_ID)
+            TerrainSettings presetSettings = TerrainPresetCatalog.findById(SELECTED_PRESET_ID)
                     .orElseThrow().createSettings(0.0);
+            TerrainSettings settings = new TerrainSettings(presetSettings.profile(),
+                    presetSettings.amplitude() * HEIGHT_SCALE,
+                    presetSettings.falloffWidth() * WIDTH_SCALE,
+                    presetSettings.exponent() * SMOOTHNESS_SCALE,
+                    presetSettings.baseElevation());
             TerrainPlan plan = TerrainPlanner.createPlan(boundary, settings, 0, 0, 1024);
             TerrainPreviewMesh mesh = TerrainPreviewMesh.fromPlan(plan);
             for (TerrainPreviewEdge edge : mesh.edges()) {
